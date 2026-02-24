@@ -1,0 +1,89 @@
+// Metrics pipeline
+prometheus.exporter.self "self_metrics" {
+}
+
+prometheus.scrape "kubernetes_pods" {
+  targets    = discovery.kubernetes.pods.targets
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+prometheus.scrape "backend_metrics" {
+  targets = [
+    {"__address__" = "backend-service.shopmicro.svc.cluster.local:8080"},
+  ]
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+prometheus.scrape "ml_metrics" {
+  targets = [
+    {"__address__" = "ml-service.shopmicro.svc.cluster.local:5000"},
+  ]
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+prometheus.remote_write "mimir" {
+  endpoint {
+    url = "http://mimir:9009/api/v1/push"
+  }
+}
+
+// Logs pipeline
+loki.source.file "application_logs" {
+  targets    = discovery.kubernetes.pods.targets
+  forward_to = [loki.process.filter_logs, loki.write.loki.receiver]
+}
+
+loki.process "filter_logs" {
+  forward_to = [loki.write.loki.receiver]
+  
+  stage.regex {
+    expression = "^(?s)(?P<time>\\S+) (?P<stream>stdout|stderr) (?P<flags>\\S+) (?P<content>.*)$"
+  }
+  
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+  }
+  
+  stage.labels {
+    values = {
+      stream = "",
+    }
+  }
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// Traces pipeline
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}

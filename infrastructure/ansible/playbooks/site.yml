@@ -1,0 +1,40 @@
+---
+- name: Configure all servers
+  hosts: all
+  become: yes
+  gather_facts: yes
+  
+  pre_tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+  
+  roles:
+    - common
+    - security
+
+- name: Configure Kubernetes nodes
+  hosts: kubernetes
+  become: yes
+  roles:
+    - docker
+    - kubernetes
+    - monitoring-agent
+
+- name: Configure PostgreSQL
+  hosts: databases
+  become: yes
+  roles:
+    - postgres
+    - backup
+
+- name: Configure Monitoring
+  hosts: monitoring
+  become: yes
+  roles:
+    - prometheus
+    - grafana
+    - loki
+    - tempo

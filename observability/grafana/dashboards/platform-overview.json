@@ -1,0 +1,56 @@
+{
+    "dashboard": {
+      "title": "ShopMicro Platform Overview",
+      "uid": "shopmicro-platform",
+      "panels": [
+        {
+          "title": "Service Health",
+          "type": "stat",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {
+              "expr": "up{namespace='shopmicro'}",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "title": "Request Rate",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {
+              "expr": "rate(http_requests_total[5m])",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "title": "Error Rate",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {
+              "expr": "rate(http_requests_total{status=~'5..'}[5m])",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "title": "Resource Usage",
+          "type": "gauge",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {
+              "expr": "sum(container_memory_working_set_bytes{namespace='shopmicro'})",
+              "legendFormat": "Memory"
+            },
+            {
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace='shopmicro'}[5m]))",
+              "legendFormat": "CPU"
+            }
+          ]
+        }
+      ]
+    }
+  }
